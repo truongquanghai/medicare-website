@@ -11,7 +11,8 @@
     "start": "node src/server.js",
     "seed": "node src/seed.js",
     "lint": "eslint .",
-    "test": "node --test"
+    "test": "node --test",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-exclude=tests/**"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

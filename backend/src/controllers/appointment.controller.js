@@ -1,3 +1,5 @@
+// Thêm import trimSeconds ở đầu file:
+import { trimSeconds } from '../utils/schedule.js';
 import { pool } from '../config/db.js';
 import {
   APPOINTMENT_STATUS,
@@ -42,8 +44,10 @@ export const listAppointments = asyncHandler(async (req, res) => {
   res.json(rows);
 });
 
+// Trong hàm createAppointment:
 export const createAppointment = asyncHandler(async (req, res) => {
   const { doctor_id: doctorId, appointment_date: date, start_time: time, reason, payment_method: paymentMethod } = req.body;
+  const normalizedTime = trimSeconds(time); // Chuẩn hóa HH:MM:SS -> HH:MM
 
   const doctor = await findDoctorById(doctorId);
   if (!doctor) throw new HttpError(404, 'Bác sĩ không tồn tại.');
@@ -51,7 +55,7 @@ export const createAppointment = asyncHandler(async (req, res) => {
   const { isWorkingDay, slots } = await getDoctorSlots(doctor, date);
   if (!isWorkingDay) throw new HttpError(400, 'Bác sĩ không làm việc vào ngày đã chọn.');
 
-  const slot = slots.find((item) => item.time === time);
+  const slot = slots.find((item) => item.time === normalizedTime);
   if (!slot) throw new HttpError(400, 'Khung giờ nằm ngoài giờ làm việc của bác sĩ.');
   if (!slot.available) throw new HttpError(409, 'Khung giờ này đã có người đặt hoặc đã qua. Vui lòng chọn giờ khác.');
 
@@ -62,11 +66,10 @@ export const createAppointment = asyncHandler(async (req, res) => {
       `INSERT INTO appointments
          (patient_id, doctor_id, appointment_date, start_time, reason, fee, payment_method, payment_status, status)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [req.user.id, doctorId, date, time, reason, doctor.fee, paymentMethod, paymentStatus, APPOINTMENT_STATUS.PENDING],
+      [req.user.id, doctorId, date, normalizedTime, reason, doctor.fee, paymentMethod, paymentStatus, APPOINTMENT_STATUS.PENDING],
     );
     res.status(201).json({ id: result.insertId, message: 'Đặt lịch thành công. Vui lòng chờ bác sĩ xác nhận.' });
   } catch (error) {
-    // Ràng buộc UNIQUE là chốt chặn cuối khi hai người đặt cùng lúc.
     if (error.code === 'ER_DUP_ENTRY') {
       throw new HttpError(409, 'Khung giờ này vừa có người đặt. Vui lòng chọn giờ khác.');
     }
